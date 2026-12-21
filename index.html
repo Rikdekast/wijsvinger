@@ -51,11 +51,13 @@ p{margin:0}
 <style>
 #msg{position:fixed;left:16px;right:16px;bottom:calc(28px + env(safe-area-inset-bottom,0px));text-align:center;font:400 26px/1.15 "Lilita One",Impact,sans-serif;pointer-events:none}
 #msg.dark{color:var(--deep)}
+#msg.big{font-size:56px;line-height:1}
 #bar{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(440px,calc(100% - 32px));background:var(--deep);border-radius:26px;padding:10px;transition:opacity .2s}
 .busy #bar{opacity:0;visibility:hidden}
-#modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+#modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
 button{font:800 16px/1 Nunito,system-ui,sans-serif;color:var(--ink);background:none;border:0;border-radius:18px;min-height:48px;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
+#modes button{font-size:15px;padding:0}
 #modes [aria-pressed=true]{background:var(--hot);color:var(--deep)}
 #num{display:flex;align-items:center;justify-content:space-between;height:56px;padding:8px 0 0 14px}
 #num div{display:flex;align-items:center;gap:6px}
@@ -69,6 +71,7 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
     <button id="m-pick" data-m="pick">Kiezen</button>
     <button id="m-team" data-m="team">Teams</button>
     <button id="m-order" data-m="order">Volgorde</button>
+    <button id="m-drink" data-m="drink">Drinken</button>
   </div>
   <div id="num"><span id="lab"></span>
     <div id="step"><button id="less" aria-label="Minder">−</button><span id="val"></span><button id="more" aria-label="Meer">+</button></div>
@@ -81,7 +84,7 @@ const COL=['#ff4f5e','#2ed9c3','#ffd23f','#4da3ff','#ff8fd0','#ff9f1c','#b6f04a'
 const WAIT=2600,CIRC=2*Math.PI*66;
 let S={mode:'pick',pick:1,team:2};
 try{const o=JSON.parse(localStorage.getItem('wijsvinger')||'{}');
-  if(['pick','team','order'].includes(o.mode))S.mode=o.mode;
+  if(['pick','team','order','drink'].includes(o.mode))S.mode=o.mode;
   if(o.pick>=1&&o.pick<=5)S.pick=o.pick|0;
   if(o.team>=2&&o.team<=5)S.team=o.team|0}catch(e){}
 const F=new Map();            // id -> {x,y,c,el,arc}
@@ -90,14 +93,16 @@ let done=0,since=0,raf=0,mouseId=0;
 // Eerlijke loting: elke uitkomst heeft exact dezelfde kans
 const rnd=n=>{const a=new Uint32Array(1),lim=Math.floor(2**32/n)*n;do crypto.getRandomValues(a);while(a[0]>=lim);return a[0]%n};
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+// Drinken: 85% kans op 1 tot 10 slokken, 10% op 1 adje, 5% op 2 adjes
+const drink=()=>{const k=rnd(100);if(k<5)return'2 adjes!';if(k<15)return'1 adje!';const n=rnd(10)+1;return n+(n>1?' slokken':' slok')};
 const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 const need=()=>S.mode==='pick'?S.pick+1:S.mode==='team'?S.team:2;
 
 function bar(){
   document.querySelectorAll('#modes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.mode));
-  const o=S.mode==='order',v=S[S.mode],min=S.mode==='team'?2:1;
+  const d=S.mode==='drink',o=d||S.mode==='order',v=S[S.mode],min=S.mode==='team'?2:1;
   $('step').style.display=o?'none':'';
-  $('lab').textContent=o?'Iedereen krijgt een nummer':S.mode==='team'?'Aantal teams':'Aantal winnaars';
+  $('lab').textContent=d?'1 slok tot 2 adjes, water mag ook':o?'Iedereen krijgt een nummer':S.mode==='team'?'Aantal teams':'Aantal winnaars';
   if(!o){$('val').textContent=v;$('less').disabled=v<=min;$('more').disabled=v>=5}
   const touch=matchMedia('(pointer:coarse)').matches;
   $('how').textContent=touch?'Leg allemaal een vinger op het scherm en hou hem stil.':'Klik een paar keer om vingers te plaatsen. Op je gsm leg je er echte vingers op.';
@@ -140,13 +145,14 @@ const label=(f,t)=>{const b=document.createElement('b');b.textContent=t;f.el.app
 function finish(){
   done=performance.now();
   const a=shuffle([...F.values()]);
-  if(S.mode==='pick'){
-    a.forEach((f,i)=>f.el.classList.add(i<S.pick?'win':'out'));
-    if(S.pick===1){
+  const d=S.mode==='drink',k=d?1:S.pick;
+  if(d||S.mode==='pick'){
+    a.forEach((f,i)=>f.el.classList.add(i<k?'win':'out'));
+    if(k===1){
       const w=a[0];
       flood.style.background=w.c;flood.style.setProperty('--x',w.x+'px');flood.style.setProperty('--y',w.y+'px');
-      flood.className='on';paint(w,'#24112b');label(w,'Jij!');msg.className='dark';
-      msg.textContent='Deze vinger is gekozen';
+      flood.className='on';paint(w,'#24112b');label(w,'Jij!');msg.className=d?'dark big':'dark';
+      msg.textContent=d?drink():'Deze vinger is gekozen';
     }else{a.slice(0,S.pick).forEach(f=>label(f,'Jij!'));msg.textContent=`${S.pick} winnaars gekozen`}
   }else if(S.mode==='team'){
     a.forEach((f,i)=>{const t=i%S.team;paint(f,COL[t]);label(f,'Team '+(t+1))});
