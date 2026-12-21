@@ -68,10 +68,10 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
 <div id="msg" role="status"></div>
 <div id="bar">
   <div id="modes">
-    <button id="m-pick" data-m="pick">Kiezen</button>
+    <button id="m-drink" data-m="drink">Drinken</button><button id="m-pick" data-m="pick">Kiezen</button>
     <button id="m-team" data-m="team">Teams</button>
     <button id="m-order" data-m="order">Volgorde</button>
-    <button id="m-drink" data-m="drink">Drinken</button>
+    
   </div>
   <div id="num"><span id="lab"></span>
     <div id="step"><button id="less" aria-label="Minder">−</button><span id="val"></span><button id="more" aria-label="Meer">+</button></div>
@@ -82,9 +82,9 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
 const $=i=>document.getElementById(i),stage=$('stage'),msg=$('msg'),flood=$('flood');
 const COL=['#ff4f5e','#2ed9c3','#ffd23f','#4da3ff','#ff8fd0','#ff9f1c','#b6f04a','#b78bff','#ffffff','#e07a4f'];
 const WAIT=2600,CIRC=2*Math.PI*66;
-let S={mode:'pick',pick:1,team:2};
+let S={mode:'drink',pick:1,team:2};
 try{const o=JSON.parse(localStorage.getItem('wijsvinger')||'{}');
-  if(['pick','team','order','drink'].includes(o.mode))S.mode=o.mode;
+  // De app opent altijd op Drinken
   if(o.pick>=1&&o.pick<=5)S.pick=o.pick|0;
   if(o.team>=2&&o.team<=5)S.team=o.team|0}catch(e){}
 const F=new Map();            // id -> {x,y,c,el,arc}
