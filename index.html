@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="nl-BE">
+<head>
+<meta charset="utf-8">
+<title>Wijsvinger</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#24112b;--deep:#180a1e;--ink:#fff6e9;--soft:#cdb6cf;--hot:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:600 16px/1.4 Nunito,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+h1{font:400 clamp(36px,10vw,52px)/1.05 "Lilita One",Impact,sans-serif;margin:0}
+p{margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#stage{position:fixed;inset:0;touch-action:none;overflow:hidden;cursor:pointer}
+#flood{position:absolute;inset:0;clip-path:circle(0 at var(--x,50%) var(--y,50%))}
+#flood.on{clip-path:circle(150vmax at var(--x) var(--y));transition:clip-path .6s ease-in}
+#idle{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;pointer-events:none;padding:calc(16px + env(safe-area-inset-top,0px)) 20px calc(190px + env(safe-area-inset-bottom,0px));transition:opacity .2s}
+#idle svg{flex:0 1 330px;min-height:0;width:min(70vw,270px)}
+#idle p{color:var(--soft);max-width:32ch}
+.busy #idle{opacity:0}
+.f{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}
+.f svg{position:absolute;width:148px;height:148px;left:-74px;top:-74px;overflow:visible;transition:transform .35s cubic-bezier(.3,1.6,.5,1),opacity .3s;animation:pop .25s ease-out}
+.f .arc{transform:rotate(-90deg);transform-origin:center}
+.f.out svg{transform:scale(.2);opacity:0}
+.f.win svg{transform:scale(1.25)}
+.f b{position:absolute;left:0;top:-128px;transform:translate(-50%,-50%);min-width:58px;padding:6px 14px;border-radius:30px;background:var(--ink);color:var(--deep);font:400 30px/1.3 "Lilita One",Impact,sans-serif;text-align:center;white-space:nowrap}
+.f.low b{top:128px}
+.lifted .f b{top:0}
+@keyframes pop{from{transform:scale(.3)}}
+</style>
+<main id="stage">
+  <div id="flood"></div>
+  <div id="idle">
+    <svg viewBox="0 0 240 300" fill="none" stroke-width="11" stroke-linecap="round" aria-hidden="true">
+      <path stroke="#ff4f5e" d="M16 196V120a104 104 0 0 1 208 0v52"/>
+      <path stroke="#ff9f1c" d="M38 244V120a82 82 0 0 1 164 0v96"/>
+      <path stroke="#ffd23f" d="M60 270V120a60 60 0 0 1 120 0v66M180 214v36"/>
+      <path stroke="#2ed9c3" d="M82 196V120a38 38 0 0 1 76 0v154M82 224v62"/>
+      <path stroke="#4da3ff" d="M104 292V120a16 16 0 0 1 32 0v82M136 232v60"/>
+    </svg>
+    <h1>Wijsvinger</h1>
+    <p id="how"></p>
+  </div>
+</main>
+<style>
+#msg{position:fixed;left:16px;right:16px;bottom:calc(28px + env(safe-area-inset-bottom,0px));text-align:center;font:400 26px/1.15 "Lilita One",Impact,sans-serif;pointer-events:none}
+#msg.dark{color:var(--deep)}
+#bar{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(440px,calc(100% - 32px));background:var(--deep);border-radius:26px;padding:10px;transition:opacity .2s}
+.busy #bar{opacity:0;visibility:hidden}
+#modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+button{font:800 16px/1 Nunito,system-ui,sans-serif;color:var(--ink);background:none;border:0;border-radius:18px;min-height:48px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
+#modes [aria-pressed=true]{background:var(--hot);color:var(--deep)}
+#num{display:flex;align-items:center;justify-content:space-between;height:56px;padding:8px 0 0 14px}
+#num div{display:flex;align-items:center;gap:6px}
+#num button{width:48px;font-size:24px;background:var(--bg)}
+#num button:disabled{opacity:.35}
+#val{font:400 26px/1 "Lilita One",Impact,sans-serif;width:36px;text-align:center}
+</style>
+<div id="msg" role="status"></div>
+<div id="bar">
+  <div id="modes">
+    <button id="m-pick" data-m="pick">Kiezen</button>
+    <button id="m-team" data-m="team">Teams</button>
+    <button id="m-order" data-m="order">Volgorde</button>
+  </div>
+  <div id="num"><span id="lab"></span>
+    <div id="step"><button id="less" aria-label="Minder">−</button><span id="val"></span><button id="more" aria-label="Meer">+</button></div>
+  </div>
+</div>
+<script>
+{
+const $=i=>document.getElementById(i),stage=$('stage'),msg=$('msg'),flood=$('flood');
+const COL=['#ff4f5e','#2ed9c3','#ffd23f','#4da3ff','#ff8fd0','#ff9f1c','#b6f04a','#b78bff','#ffffff','#e07a4f'];
+const WAIT=2600,CIRC=2*Math.PI*66;
+let S={mode:'pick',pick:1,team:2};
+try{const o=JSON.parse(localStorage.getItem('wijsvinger')||'{}');
+  if(['pick','team','order'].includes(o.mode))S.mode=o.mode;
+  if(o.pick>=1&&o.pick<=5)S.pick=o.pick|0;
+  if(o.team>=2&&o.team<=5)S.team=o.team|0}catch(e){}
+const F=new Map();            // id -> {x,y,c,el,arc}
+let done=0,since=0,raf=0,mouseId=0;
+
+// Eerlijke loting: elke uitkomst heeft exact dezelfde kans
+const rnd=n=>{const a=new Uint32Array(1),lim=Math.floor(2**32/n)*n;do crypto.getRandomValues(a);while(a[0]>=lim);return a[0]%n};
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+const need=()=>S.mode==='pick'?S.pick+1:S.mode==='team'?S.team:2;
+
+function bar(){
+  document.querySelectorAll('#modes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.mode));
+  const o=S.mode==='order',v=S[S.mode],min=S.mode==='team'?2:1;
+  $('step').style.display=o?'none':'';
+  $('lab').textContent=o?'Iedereen krijgt een nummer':S.mode==='team'?'Aantal teams':'Aantal winnaars';
+  if(!o){$('val').textContent=v;$('less').disabled=v<=min;$('more').disabled=v>=5}
+  const touch=matchMedia('(pointer:coarse)').matches;
+  $('how').textContent=touch?'Leg allemaal een vinger op het scherm en hou hem stil.':'Klik een paar keer om vingers te plaatsen. Op je gsm leg je er echte vingers op.';
+  try{localStorage.setItem('wijsvinger',JSON.stringify(S))}catch(e){}
+}
+document.querySelectorAll('#modes button').forEach(b=>b.addEventListener('click',()=>{S.mode=b.dataset.m;bar()}));
+$('less').addEventListener('click',()=>{S[S.mode]--;bar()});
+$('more').addEventListener('click',()=>{S[S.mode]++;bar()});
+
+const place=(f,x,y)=>{f.x=x;f.y=y;f.el.style.transform=`translate(${x}px,${y}px)`;f.el.classList.toggle('low',y<150)};
+const paint=(f,c)=>{f.c=c;f.el.querySelectorAll('circle').forEach(e=>e.setAttribute(e.classList.contains('dot')?'fill':'stroke',c))};
+function add(id,x,y){
+  const used=[...F.values()].map(f=>f.c),free=COL.filter(c=>!used.includes(c));
+  const el=document.createElement('div');el.className='f';
+  el.innerHTML=`<svg viewBox="0 0 148 148"><circle class="dot" cx="74" cy="74" r="50"/><circle cx="74" cy="74" r="66" fill="none" stroke-width="9" opacity=".28"/><circle class="arc" cx="74" cy="74" r="66" fill="none" stroke-width="9" stroke-linecap="butt" stroke-dasharray="${CIRC}" stroke-dashoffset="${CIRC}"/></svg>`;
+  const f={el,arc:el.querySelector('.arc')};
+  paint(f,free.length?free[rnd(free.length)]:COL[rnd(COL.length)]);
+  place(f,x,y);stage.append(el);F.set(id,f);buzz(15);
+}
+function drop(id){F.get(id).el.remove();F.delete(id)}
+function clear(){
+  for(const id of [...F.keys()])drop(id);
+  done=0;flood.className='';msg.className='';msg.textContent='';document.body.classList.remove('busy','lifted');
+}
+function changed(){
+  since=performance.now();
+  document.body.classList.toggle('busy',F.size>0);
+  const n=need()-F.size;
+  msg.textContent=!F.size?'':n>0?`Nog minstens ${n} ${n>1?'vingers':'vinger'}`:'Stilhouden…';
+  for(const f of F.values())f.arc.setAttribute('stroke-dashoffset',CIRC);
+  cancelAnimationFrame(raf);
+  if(F.size&&n<=0)raf=requestAnimationFrame(tick);
+}
+function tick(){
+  const p=Math.min(1,Math.max(0,performance.now()-since)/WAIT);
+  for(const f of F.values())f.arc.setAttribute('stroke-dashoffset',CIRC*(1-p));
+  if(p<1)raf=requestAnimationFrame(tick);else finish();
+}
+const label=(f,t)=>{const b=document.createElement('b');b.textContent=t;f.el.append(b)};
+function finish(){
+  done=performance.now();
+  const a=shuffle([...F.values()]);
+  if(S.mode==='pick'){
+    a.forEach((f,i)=>f.el.classList.add(i<S.pick?'win':'out'));
+    if(S.pick===1){
+      const w=a[0];
+      flood.style.background=w.c;flood.style.setProperty('--x',w.x+'px');flood.style.setProperty('--y',w.y+'px');
+      flood.className='on';paint(w,'#24112b');label(w,'Jij!');msg.className='dark';
+      msg.textContent='Deze vinger is gekozen';
+    }else{a.slice(0,S.pick).forEach(f=>label(f,'Jij!'));msg.textContent=`${S.pick} winnaars gekozen`}
+  }else if(S.mode==='team'){
+    a.forEach((f,i)=>{const t=i%S.team;paint(f,COL[t]);label(f,'Team '+(t+1))});
+    msg.textContent=`Verdeeld in ${S.team} teams`;
+  }else{
+    a.forEach((f,i)=>label(f,i+1));msg.textContent='Nummer 1 begint';
+  }
+  buzz([80,60,160]);
+  if([...F.keys()].every(k=>k[0]==='m'))lifted();
+}
+const canRestart=()=>performance.now()-done>700;
+
+// Alle vingers weg: labels op de cirkels zetten, zodat ze elkaar niet overlappen
+function lifted(){
+  if(document.body.classList.contains('lifted'))return;
+  document.body.classList.add('lifted');
+  msg.append(Object.assign(document.createElement('div'),{textContent:'Tik voor een nieuwe ronde',style:'font:800 16px/1.6 Nunito,sans-serif'}));
+}
+
+// Echte vingers
+function sync(e){
+  e.preventDefault();
+  const T=[...e.targetTouches];
+  if(done){
+    if(e.type==='touchstart'&&T.length===e.changedTouches.length&&canRestart())clear();
+    else{
+      if(!T.length)lifted();
+      return;
+    }
+  }
+  let ch=false;const ids=new Set(T.map(t=>'t'+t.identifier));
+  for(const id of [...F.keys()])if(!ids.has(id)){drop(id);ch=true}
+  for(const t of T){const id='t'+t.identifier,f=F.get(id);
+    if(f)place(f,t.clientX,t.clientY);else{add(id,t.clientX,t.clientY);ch=true}}
+  if(ch)changed();
+}
+for(const t of ['touchstart','touchmove','touchend','touchcancel'])stage.addEventListener(t,sync,{passive:false});
+
+// Muis: klik plaatst een vinger, klik erop haalt hem weg
+stage.addEventListener('mousedown',e=>{
+  if(e.button)return;
+  if(done){if(canRestart()){clear();changed()}return}
+  const hit=[...F].find(([,f])=>Math.hypot(f.x-e.clientX,f.y-e.clientY)<60);
+  if(hit)drop(hit[0]);else if(F.size<10)add('m'+mouseId++,e.clientX,e.clientY);
+  changed();
+});
+for(const t of ['contextmenu','gesturestart'])document.addEventListener(t,e=>e.preventDefault());
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!done){clear();changed()}});
+bar();
+}
+</script>
+</body>
+</html>
