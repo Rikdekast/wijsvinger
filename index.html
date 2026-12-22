@@ -364,6 +364,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden&&G&&G.hide)
 }
 
 bar();
+if('serviceWorker' in navigator&&location.hostname.endsWith('.github.io'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
 </body>
