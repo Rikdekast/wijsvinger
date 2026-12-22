@@ -62,10 +62,10 @@ p{margin:0}
 #msg.big{font-size:56px;line-height:1}
 #bar{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(440px,calc(100% - 32px));background:var(--deep);border-radius:26px;padding:10px;transition:opacity .2s}
 .busy #bar{opacity:0;visibility:hidden}
-#modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
+#modes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px}
 button{font:800 16px/1 Nunito,system-ui,sans-serif;color:var(--ink);background:none;border:0;border-radius:18px;min-height:48px;cursor:pointer;touch-action:manipulation}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
-#modes button{font-size:15px;padding:0}
+#modes button{font-size:clamp(13px,3.7vw,15px);padding:0}
 #modes [aria-pressed=true]{background:var(--hot);color:var(--deep)}
 #num{display:flex;align-items:center;justify-content:space-between;height:56px;padding:8px 0 0 14px}
 #num div{display:flex;align-items:center;gap:6px}
@@ -76,7 +76,9 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
 <div id="msg" role="status"></div>
 <div id="bar">
   <div id="modes">
-    <button id="m-drink" data-m="drink">Drinken</button><button id="m-pick" data-m="pick">Kiezen</button>
+    <button id="m-drink" data-m="drink">Drinken</button>
+    <button id="m-spy">Spion</button>
+    <button id="m-pick" data-m="pick">Kiezen</button>
     <button id="m-team" data-m="team">Teams</button>
     <button id="m-order" data-m="order">Volgorde</button>
     
@@ -85,6 +87,40 @@ button:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
     <div id="step"><button id="less" aria-label="Minder">−</button><span id="val"></span><button id="more" aria-label="Meer">+</button></div>
   </div>
 </div>
+<style>
+#spy{position:fixed;inset:0;z-index:5;background:var(--bg);overflow-y:auto;overscroll-behavior:contain;padding:calc(14px + env(safe-area-inset-top,0px)) 20px calc(24px + env(safe-area-inset-bottom,0px))}
+#spy[hidden]{display:none}
+#spy>div{max-width:440px;min-height:100%;margin:auto;display:flex;flex-direction:column;gap:16px}
+#spy h2{font:400 38px/1.05 "Lilita One",Impact,sans-serif;margin:0;overflow-wrap:anywhere}
+#spy .soft{color:var(--soft)}
+#spy .row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px}
+#spy .row>div{display:flex;align-items:center;gap:6px;flex:none}
+#spy .row output{font:400 26px/1 "Lilita One",Impact,sans-serif;width:40px;text-align:center}
+#spy .sq{width:48px;background:var(--deep);font-size:24px}
+#spy .sq:disabled{opacity:.35}
+#spy .back{align-self:flex-start;color:var(--soft);padding:0 12px 0 0}
+#spy .go{background:var(--hot);color:var(--deep);min-height:60px;font-size:19px;width:100%;flex:none;padding:0 12px}
+#spy .go:disabled{opacity:.4}
+#spy .alt{background:var(--deep);min-height:60px;font-size:17px;width:100%;flex:none;padding:0 12px}
+#spy .end{margin-top:auto;display:grid;gap:10px}
+#spy .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--deep);border-radius:22px;padding:4px}
+#spy .seg [aria-pressed=true]{background:var(--ink);color:var(--deep)}
+#spy .sw{width:64px;height:48px;min-height:0;padding:8px 0;flex:none}
+#spy .sw i{display:block;height:32px;border-radius:16px;background:var(--deep);padding:4px}
+#spy .sw i::after{content:"";display:block;width:24px;height:24px;border-radius:50%;background:var(--soft)}
+#spy .sw[aria-checked=true] i{background:var(--hot)}
+#spy .sw[aria-checked=true] i::after{background:var(--deep);margin-left:auto}
+#spy form{display:flex;gap:8px}
+#spy input{flex:1;font:600 17px/1 Nunito,system-ui,sans-serif;color:var(--deep);background:var(--ink);border:0;border-radius:18px;padding:0 16px;height:52px;-webkit-user-select:text;user-select:text}
+#spy input:focus-visible{outline:3px solid var(--hot)}
+#spy form button{background:var(--deep);padding:0 18px;flex:none}
+#spy .chips{display:flex;flex-wrap:wrap;gap:6px}
+#spy .chips button{background:var(--deep);min-height:44px;padding:0 14px;overflow-wrap:anywhere}
+#spy .card{flex:1 1 300px;min-height:260px;border-radius:32px;color:#180a1e;width:100%;padding:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;touch-action:none;font-size:18px;line-height:1.35}
+#spy .card strong{font:400 clamp(34px,11vw,52px)/1.05 "Lilita One",Impact,sans-serif;overflow-wrap:anywhere;hyphens:auto;max-width:100%}
+#spy .card svg{width:96px;height:120px}
+</style>
+<section id="spy" hidden aria-label="Spion"><div id="sbox"></div></section>
 <script>
 {
 const $=i=>document.getElementById(i),stage=$('stage'),msg=$('msg'),flood=$('flood');
@@ -107,7 +143,7 @@ const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
 const need=()=>S.mode==='pick'?S.pick+1:S.mode==='team'?S.team:2;
 
 function bar(){
-  document.querySelectorAll('#modes button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.mode));
+  document.querySelectorAll('#modes [data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.mode));
   const d=S.mode==='drink',o=d||S.mode==='order',v=S[S.mode],min=S.mode==='team'?2:1;
   $('step').style.display=o?'none':'';
   $('lab').textContent=d?'1 slok tot 2 adjes, water mag ook':o?'Iedereen krijgt een nummer':S.mode==='team'?'Aantal teams':'Aantal winnaars';
@@ -116,7 +152,7 @@ function bar(){
   $('how').textContent=touch?'Leg allemaal een vinger op het scherm en hou hem stil.':'Klik een paar keer om vingers te plaatsen. Op je gsm leg je er echte vingers op.';
   try{localStorage.setItem('wijsvinger',JSON.stringify(S))}catch(e){}
 }
-document.querySelectorAll('#modes button').forEach(b=>b.addEventListener('click',()=>{S.mode=b.dataset.m;bar()}));
+document.querySelectorAll('#modes [data-m]').forEach(b=>b.addEventListener('click',()=>{S.mode=b.dataset.m;bar()}));
 $('less').addEventListener('click',()=>{S[S.mode]--;bar()});
 $('more').addEventListener('click',()=>{S[S.mode]++;bar()});
 
@@ -209,6 +245,124 @@ stage.addEventListener('mousedown',e=>{
 });
 for(const t of ['contextmenu','gesturestart'])document.addEventListener(t,e=>e.preventDefault());
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!done){clear();changed()}});
+// ---------- Spion ----------
+{
+const WORDS={
+'Eten en drinken':'frietjes,mosselen,wafel,pannenkoek,stoofvlees,pizza,sushi,spaghetti,hamburger,chocolade,pralines,kaaskroket,garnaalkroket,mayonaise,soep,barbecue,taart,ijsje,croissant,kebab,koffie,bier,cola,cocktail,popcorn,ei,banaan,ananas,ajuin,speculaas',
+'Plaatsen':'frituur,café,strand,zwembad,school,ziekenhuis,luchthaven,cinema,discotheek,supermarkt,bibliotheek,kerk,gevangenis,camping,pretpark,dierentuin,museum,tankstation,kapper,sauna,voetbalstadion,bos,boerderij,kasteel,treinstation,casino,lift,fitness,bakkerij,sterrenrestaurant',
+'Dieren':'hond,kat,koe,paard,varken,olifant,giraf,pinguïn,krokodil,haai,dolfijn,spin,slang,mug,egel,konijn,duif,meeuw,aap,leeuw,schildpad,kikker,vlinder,uil,eekhoorn',
+'Beroepen':'politieagent,brandweerman,leerkracht,dokter,tandarts,piloot,kok,loodgieter,boer,dj,postbode,rechter,astronaut,goochelaar,vuilnisman,journalist,fotograaf,scheidsrechter,barman,buschauffeur',
+'Voorwerpen':'gsm,fiets,paraplu,tandenborstel,bril,sleutel,wasmachine,koelkast,televisie,gitaar,ladder,rugzak,zonnebril,kaars,schaar,wc-papier,stofzuiger,matras,horloge,spiegel,portefeuille,boormachine,ballon,robotmaaier,microgolfoven',
+'Activiteiten':'skiën,voetballen,vissen,kamperen,dansen,karaoke,bowlen,strijken,slapen,autorijden,verhuizen,trouwen,surfen,wielrennen,gamen',
+'Typisch Belgisch':'Atomium,Manneken Pis,kust,Ronde van Vlaanderen,Rode Duivels,Sinterklaas,carnaval,duivensport,file op de ring,festivalweide,Kuifje,Ardennen,regen,quiz,kermis'
+};
+const ALL=Object.entries(WORDS).flatMap(([c,s])=>s.split(',').map(w=>({w,c})));
+const $=i=>document.getElementById(i),root=$('spy'),box=$('sbox'),KEY='wijsvinger-spion';
+let C={n:5,s:1,drink:true,hint:false,src:'app',own:[],used:[]};
+try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');
+  if(o.n>=3&&o.n<=12)C.n=o.n|0;
+  if(o.s===2)C.s=2;
+  if(['app','own','all'].includes(o.src))C.src=o.src;
+  C.drink=o.drink!==false;C.hint=o.hint===true;
+  for(const k of ['own','used'])if(Array.isArray(o[k]))C[k]=o[k].filter(w=>typeof w==='string')}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(C))}catch(e){}};
+let G=null,showList=false,note='';
+
+// h('div.klas',{eigenschappen},...kinderen); tekst wordt nooit als html gelezen
+const h=(t,p,...k)=>{const [n,...c]=t.split('.'),e=document.createElement(n);e.className=c.join(' ');
+  for(const [a,v] of Object.entries(p||{}))a.startsWith('on')?e.addEventListener(a.slice(2),v):v===true?e.setAttribute(a,''):v!==false&&e.setAttribute(a,v);
+  e.append(...k.filter(x=>x!=null&&x!==false));return e};
+const show=(...k)=>{box.replaceChildren(...k.filter(Boolean));root.scrollTop=0};
+const btn=(c,t,f,p)=>h('button.'+c,{type:'button',onclick:f,...p},t);
+const spies=()=>C.n>=7?C.s:1;
+const pool=()=>{const own=C.own.map(w=>({w,c:'eigen woord'}));return C.src==='own'?own:C.src==='all'?[...ALL,...own]:ALL};
+
+const stepper=(id,label,v,min,max,set)=>h('div.row',null,h('span',null,label),h('div',null,
+  btn('sq','−',()=>{set(v-1);save();setup(id+'-min')},{id:id+'-min','aria-label':label+': minder',disabled:v<=min}),
+  h('output',null,String(v)),
+  btn('sq','+',()=>{set(v+1);save();setup(id+'-plus')},{id:id+'-plus','aria-label':label+': meer',disabled:v>=max})));
+const toggle=(id,label,k)=>h('div.row',null,h('span',null,label),
+  h('button.sw',{type:'button',id,role:'switch','aria-checked':String(C[k]),'aria-label':label,onclick:()=>{C[k]=!C[k];save();setup(id)}},h('i')));
+
+function setup(focus){
+  G=null;const y=root.scrollTop,own=C.src!=='app',n=C.own.length,short=C.src==='own'&&n<5;
+  const inp=h('input',{id:'spy-word',type:'text',maxlength:200,placeholder:'Typ een woord','aria-label':'Eigen woord',autocomplete:'off',enterkeyhint:'done'});
+  const addWords=e=>{e.preventDefault();
+    const nw=inp.value.split(/[,;\n]/).map(w=>w.trim().slice(0,40)).filter(Boolean);let a=0;
+    for(const w of nw)if(!C.own.some(x=>x.toLowerCase()===w.toLowerCase())){C.own.push(w);a++}
+    note=!nw.length?'':a?(a===1?'Woord toegevoegd':a+' woorden toegevoegd'):'Dat woord stond er al in';save();setup('spy-word')};
+  show(btn('back','Terug',close),
+    h('h2',null,'Spion'),
+    h('p.soft',null,'Iedereen kent het geheime woord, behalve de spion. Zeg om de beurt iets over het woord en ontmasker hem.'),
+    stepper('spy-n','Aantal spelers',C.n,3,12,v=>C.n=v),
+    C.n>=7&&stepper('spy-s','Aantal spionnen',C.s,1,2,v=>C.s=v),
+    toggle('spy-drink','Verliezers drinken','drink'),
+    toggle('spy-hint','Spion ziet de categorie','hint'),
+    h('div.seg',{role:'group','aria-label':'Welke woorden'},...[['app','Van de app'],['own','Eigen'],['all','Allebei']].map(([k,t])=>
+      h('button',{type:'button',id:'spy-'+k,'aria-pressed':String(C.src===k),onclick:()=>{C.src=k;save();setup('spy-'+k)}},t))),
+    own&&h('form',{onsubmit:addWords},inp,h('button',{type:'submit'},'Voeg toe')),
+    own&&h('p.soft',{role:'status'},(note?note+'. ':'')+(n===1?'1 eigen woord.':n+' eigen woorden.')+' Geef de gsm door, dan kan iedereen er stiekem een paar toevoegen.'),
+    own&&n>0&&btn('alt',showList?'Verberg de woorden':'Toon of verwijder woorden',()=>{showList=!showList;setup('spy-list')},{id:'spy-list'}),
+    own&&n>0&&showList&&h('div.chips',null,...C.own.map((w,i)=>btn('chip',w+' ×',()=>{C.own.splice(i,1);note='';save();setup('spy-list')},{'aria-label':'Verwijder '+w}))),
+    h('div.end',null,short&&h('p.soft',null,`Voeg nog ${5-n} ${5-n===1?'woord':'woorden'} toe om te starten.`),
+      btn('go','Start',start,{id:'spy-go',disabled:short})));
+  note='';
+  if(focus){root.scrollTop=y;const f=$(focus);if(f)f.focus({preventScroll:focus!=='spy-word'})}
+}
+function start(){
+  showList=false;
+  const p=pool();let free=p.filter(x=>!C.used.includes(x.w));
+  if(!free.length){C.used=C.used.filter(w=>!p.some(x=>x.w===w));free=p}
+  const x=free[rnd(free.length)];C.used.push(x.w);save();
+  G={...x,n:C.n,spy:shuffle([...Array(C.n).keys()]).slice(0,spies()).sort((a,b)=>a-b),first:rnd(C.n),col:shuffle([...COL])};
+  deal(0);
+}
+function deal(i){
+  const last=i===G.n-1,spy=G.spy.includes(i);
+  const next=btn('go',last?'Iedereen heeft gekeken':'Verborgen, geef door',()=>last?talk():deal(i+1),{disabled:true});
+  const card=h('button.card',{type:'button',style:'background:'+G.col[i%G.col.length]});
+  const hide=()=>card.replaceChildren(h('strong',null,'Hou ingedrukt'),h('span',null,'Zorg dat niemand meekijkt. Laat los om je kaart te verbergen.'));
+  const open=()=>{card.replaceChildren(
+      h('span',null,spy?(G.spy.length>1?'Je bent een van de spionnen':'Pst, niets laten merken'):'Het geheime woord is'),
+      h('strong',null,spy?'Jij bent de spion':G.w),
+      h('span',null,spy?(C.hint?'Categorie: '+G.c:'Luister goed en doe alsof'):'Zeg het niet te duidelijk'));next.disabled=false};
+  hide();
+  card.addEventListener('pointerdown',e=>{if(e.button)return;try{card.setPointerCapture(e.pointerId)}catch(x){}open()});
+  for(const t of ['pointerup','pointercancel','lostpointercapture','blur'])card.addEventListener(t,hide);
+  card.addEventListener('keydown',e=>{if((e.key===' '||e.key==='Enter')&&!e.repeat)open()});
+  card.addEventListener('keyup',hide);
+  G.hide=hide;
+  show(btn('back','Stoppen',()=>setup()),h('h2',null,`Speler ${i+1}`),h('p.soft',null,`${i+1} van ${G.n}. Alleen speler ${i+1} mag nu kijken.`),card,next);
+}
+const names=()=>G.spy.map(i=>'speler '+(i+1)).join(' en '),many=()=>G.spy.length>1;
+const Cap=s=>s[0].toUpperCase()+s.slice(1);
+function panel(big,sub,i){return h('div.card',{style:'touch-action:auto;text-align:center;background:'+G.col[i]},h('strong',null,big),...[].concat(sub).filter(Boolean).map(t=>h('span',null,t)))}
+function talk(){
+  G.hide=null;
+  show(btn('back','Stoppen',()=>setup()),h('h2',null,'Praten maar'),
+    panel(`Speler ${G.first+1} begint`,['Zeg om de beurt iets dat met het woord te maken heeft. Doe één of twee rondjes.','Wijs daarna op drie tellen allemaal tegelijk de spion aan.'],0),
+    btn('go',many()?'Toon de spionnen':'Toon de spion',reveal));
+}
+function reveal(){
+  show(h('h2',null,many()?'De spionnen waren':'De spion was'),panel(Cap(names()),many()?'Hadden de meesten allebei juist?':'Hadden de meesten het juist?',1),
+    h('div.end',null,btn('go','Ja, gevonden',guess),btn('alt','Nee, ontsnapt',()=>result(true))));
+}
+function guess(){
+  show(h('h2',null,'Laatste kans'),panel('Wat was het woord?',`${Cap(names())} ${many()?'mogen':'mag'} één keer raden. Juist? Dan ${many()?'winnen ze':'wint de spion'} toch.`,2),
+    btn('go','Toon het woord',()=>show(h('h2',null,'Het woord was'),panel(G.w,'Juist geraden?',2),
+      h('div.end',null,btn('go','Ja, juist',()=>result(true)),btn('alt','Nee, fout',()=>result(false))))));
+}
+function result(spyWins){
+  const s=rnd(5)+1,q=spyWins?`Alle anderen drinken ${s} ${s>1?'slokken':'slok'}`:`${Cap(names())} ${many()?'drinken elk':'drinkt'} ${drink()}`;
+  show(h('h2',null,spyWins?(many()?'De spionnen winnen':'De spion wint'):'De groep wint'),
+    panel(C.drink?q:(spyWins?'Goed gespeeld, '+names():'Ontmaskerd!'),[`Het woord was: ${G.w}`,C.drink&&'Water mag ook'],3),
+    h('div.end',null,btn('go','Nieuwe ronde',start),btn('alt','Instellingen',()=>setup())));
+}
+function close(){root.hidden=true;box.replaceChildren();G=null;$('m-spy').focus()}
+$('m-spy').addEventListener('click',()=>{root.hidden=false;setup()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&G&&G.hide)G.hide()});
+}
+
 bar();
 }
 </script>
